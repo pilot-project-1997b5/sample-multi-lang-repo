@@ -1,0 +1,55 @@
+name: CI (EC2 Self-Hosted)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  # Parallel builds for C++ and Java on EC2 (Assuming multiple runners or concurrency)
+  build-cpp:
+    uses: pilot-project-1997b5/yanmar-workflow/.github/workflows/compile-cpp-ec2.yml@main
+    with:
+      working-directory: cpp-module
+      build-type: Release
+  
+  build-java:
+    uses: pilot-project-1997b5/yanmar-workflow/.github/workflows/compile-java-ec2.yml@main
+    with:
+      working-directory: java-module
+      java-version: '17'
+  
+  # Combine and upload after both builds complete
+  # This job also runs on EC2 to access artifacts
+  upload-combined:
+    needs: [build-cpp, build-java]
+    runs-on: [self-hosted, aws-ec2]
+    steps:
+      - name: Cleanup workspace (Pre)
+        run: rm -rf * || true
+        
+      - name: Download C++ artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: cpp-build-output-ec2
+          path: artifacts/cpp/
+      
+      - name: Download Java artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: java-app-17-ec2
+          path: artifacts/java/
+      
+      - name: Display combined artifacts
+        run: |
+          echo "All build artifacts:"
+          find artifacts -type f
+      
+      - name: Upload combined artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: multi-lang-build-ec2
+          path: artifacts/
+          retention-days: 90
+          
+      - name: Cleanup workspace (Post)
+        if: always()
+        run: rm -rf * || true

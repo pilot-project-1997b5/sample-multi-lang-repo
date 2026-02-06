@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  # Parallel builds for C++ and Java
+  build-cpp:
+    uses: pilot-project-1997b5/yanmar-workflow/.github/workflows/compile-cpp.yml@main
+    with:
+      working-directory: cpp-module
+      build-type: Release
+  
+  build-java:
+    uses: pilot-project-1997b5/yanmar-workflow/.github/workflows/compile-java.yml@main
+    with:
+      working-directory: java-module
+      java-version: '17'
+      build-tool: maven
+  
+  # Combine and upload after both builds complete
+  upload-combined:
+    needs: [build-cpp, build-java]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download C++ artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: cpp-build-output
+          path: artifacts/cpp/
+      
+      - name: Download Java artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: java-build-output
+          path: artifacts/java/
+      
+      - name: Display combined artifacts
+        run: |
+          echo "All build artifacts:"
+          find artifacts -type f
+      
+      - name: Upload combined artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: multi-lang-build
+          path: artifacts/
+          retention-days: 90
